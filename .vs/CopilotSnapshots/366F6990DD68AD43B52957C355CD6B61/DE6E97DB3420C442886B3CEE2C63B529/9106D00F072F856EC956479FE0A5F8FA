@@ -1,0 +1,46 @@
+﻿# Maxam.DocumentSignCenter
+
+API para firma de documentos XML.
+
+## URL de ejecución
+
+Según `launchSettings.json`:
+
+- HTTP: `http://localhost:5158`
+- HTTPS: `https://localhost:7020`
+
+Swagger (entorno Development):
+
+- `https://localhost:7020/swagger`
+- `http://localhost:5158/swagger`
+
+## Endpoints disponibles
+
+### `POST /api/signatures/xml`
+Firma un XML usando la configuración de certificado del servicio.
+
+**Body**
+
+- `inputPath` (string, obligatorio): ruta del XML de entrada.
+- `outputPath` (string, opcional): ruta de salida del XML firmado.
+
+**200 OK**
+
+- `message` (string)
+- `outputPath` (string)
+- `certificateValidUntil` (datetime)
+
+**400 Bad Request**
+
+- Mensaje de error en texto plano.
+
+## Ejemplo rápido
+
+Request:
+
+```json
+{
+  "inputPath": "C:\\temp\\entrada.xml",
+  "outputPath": "C:\\temp\\salida_firmada.xml"
+}
+```

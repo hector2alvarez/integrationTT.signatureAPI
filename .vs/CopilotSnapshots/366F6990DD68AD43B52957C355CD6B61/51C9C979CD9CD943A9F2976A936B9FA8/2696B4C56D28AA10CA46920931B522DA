@@ -1,0 +1,64 @@
+﻿# Maxam.DocumentSignCenter
+
+Solución con dos proyectos separados:
+
+- `testFirmaDigital` (consola .NET Framework 4.7.2): cliente interactivo.
+- `Maxam.DocumentSignCenter` (API .NET 10): servicio que realiza la firma XML.
+
+La lógica de firma y certificado vive solo en la API.
+
+## URL de ejecución
+
+Según `launchSettings.json`:
+
+- HTTP: `http://localhost:5158`
+- HTTPS: `https://localhost:7020`
+
+Swagger (entorno Development):
+
+- `https://localhost:7020/swagger`
+- `http://localhost:5158/swagger`
+
+## Flujo consola → API
+
+1. Arranca la API (`Maxam.DocumentSignCenter`).
+2. Ejecuta la consola (`testFirmaDigital`).
+3. La consola pide `inputPath` y `outputPath` opcional.
+4. La consola llama a `POST /api/signatures/xml` y muestra el resultado.
+
+## Endpoints disponibles
+
+### `POST /api/signatures/xml`
+Firma un XML usando la configuración de certificado del servicio.
+
+**Body**
+
+- `inputPath` (string, obligatorio): ruta del XML de entrada.
+- `outputPath` (string, opcional): ruta de salida del XML firmado.
+
+**200 OK**
+
+- `message` (string)
+- `outputPath` (string)
+- `certificateValidUntil` (datetime)
+
+**400 Bad Request**
+
+- Mensaje de error en texto plano.
+
+## Ejemplo rápido
+
+Request:
+
+```json
+{
+  "inputPath": "C:\\temp\\entrada.xml",
+  "outputPath": "C:\\temp\\salida_firmada.xml"
+}
+```
+
+## Configuración de consola
+
+En `App.config`:
+
+- `ApiBaseUrl`: URL base de la API (por defecto `https://localhost:7020`).

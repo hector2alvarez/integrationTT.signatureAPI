@@ -1,0 +1,204 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Security.Cryptography.Xml;
+using System.Xml;
+
+namespace testFirmaDigital
+{
+    internal class Program
+    {
+        static void Main(string[] args)
+        {
+            Console.WriteLine("=== Firma XML con certificado DNIe (.xsig) ===");
+
+            try
+            {
+                string inputPath = SolicitarRutaXml();
+                int? diasAlertaCaducidad = SolicitarDiasAlertaCaducidad();
+                X509Certificate2 certificate = SeleccionarCertificado();
+                InformarCaducidadCertificado(certificate, diasAlertaCaducidad);
+                string outputPath = FirmarXml(inputPath, certificate);
+
+                Console.WriteLine();
+                Console.WriteLine("Documento firmado correctamente:");
+                Console.WriteLine(outputPath);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine();
+                Console.WriteLine("Error: " + ex.Message);
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("Pulsa una tecla para salir...");
+            Console.ReadKey();
+        }
+
+        private static int? SolicitarDiasAlertaCaducidad()
+        {
+            while (true)
+            {
+                Console.WriteLine();
+                Console.Write("¿Quieres activar una alerta de caducidad del certificado? (S/N): ");
+                string respuesta = (Console.ReadLine() ?? string.Empty).Trim();
+
+                if (respuesta.Equals("N", StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                if (respuesta.Equals("S", StringComparison.OrdinalIgnoreCase))
+                {
+                    while (true)
+                    {
+                        Console.Write("Número de días para alertar antes de caducar: ");
+                        string input = Console.ReadLine();
+                        int dias;
+
+                        if (int.TryParse(input, out dias) && dias >= 0)
+                        {
+                            return dias;
+                        }
+
+                        Console.WriteLine("Introduce un número válido mayor o igual que 0.");
+                    }
+                }
+
+                Console.WriteLine("Respuesta no válida. Escribe S o N.");
+            }
+        }
+
+        private static void InformarCaducidadCertificado(X509Certificate2 certificado, int? diasAlertaCaducidad)
+        {
+            TimeSpan tiempoRestante = certificado.NotAfter - DateTime.Now;
+
+            Console.WriteLine();
+            Console.WriteLine("Caducidad del certificado seleccionado: {0:yyyy-MM-dd HH:mm:ss}", certificado.NotAfter);
+
+            if (!diasAlertaCaducidad.HasValue)
+            {
+                return;
+            }
+
+            if (tiempoRestante <= TimeSpan.FromDays(diasAlertaCaducidad.Value))
+            {
+                Console.WriteLine("ALERTA: el certificado caduca en {0} día(s) o menos.", diasAlertaCaducidad.Value);
+            }
+        }
+
+        private static string SolicitarRutaXml()
+        {
+            while (true)
+            {
+                Console.WriteLine();
+                Console.Write("Ruta del fichero XML a firmar: ");
+                string inputPath = (Console.ReadLine() ?? string.Empty).Trim('"', ' ');
+
+                if (!File.Exists(inputPath))
+                {
+                    Console.WriteLine("El fichero no existe. Inténtalo de nuevo.");
+                    continue;
+                }
+
+                if (!string.Equals(Path.GetExtension(inputPath), ".xml", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("El fichero debe tener extensión .xml.");
+                    continue;
+                }
+
+                return inputPath;
+            }
+        }
+
+        private static X509Certificate2 SeleccionarCertificado()
+        {
+            List<X509Certificate2> certificados = new List<X509Certificate2>();
+
+            using (X509Store store = new X509Store(StoreName.My, StoreLocation.CurrentUser))
+            {
+                store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
+
+                foreach (X509Certificate2 cert in store.Certificates)
+                {
+                    if (cert.HasPrivateKey && cert.NotBefore <= DateTime.Now && cert.NotAfter >= DateTime.Now)
+                    {
+                        certificados.Add(cert);
+                    }
+                }
+            }
+
+            if (certificados.Count == 0)
+            {
+                throw new InvalidOperationException("No hay certificados válidos con clave privada en el almacén de usuario.");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("Selecciona un certificado para firmar:");
+            for (int i = 0; i < certificados.Count; i++)
+            {
+                X509Certificate2 cert = certificados[i];
+                Console.WriteLine(
+                    "[{0}] {1}\n    Emisor: {2}\n    Válido hasta: {3:yyyy-MM-dd}\n    Thumbprint: {4}",
+                    i + 1,
+                    cert.Subject,
+                    cert.Issuer,
+                    cert.NotAfter,
+                    cert.Thumbprint);
+            }
+
+            while (true)
+            {
+                Console.WriteLine();
+                Console.Write("Número de certificado: ");
+                string input = Console.ReadLine();
+                int selected;
+
+                if (int.TryParse(input, out selected) && selected >= 1 && selected <= certificados.Count)
+                {
+                    return certificados[selected - 1];
+                }
+
+                Console.WriteLine("Selección no válida.");
+            }
+        }
+
+        private static string FirmarXml(string inputPath, X509Certificate2 cert)
+        {
+            XmlDocument xmlDoc = new XmlDocument();
+            xmlDoc.PreserveWhitespace = true;
+            xmlDoc.Load(inputPath);
+
+            SignedXml signedXml = new SignedXml(xmlDoc);
+            RSA rsaKey = cert.GetRSAPrivateKey();
+            if (rsaKey == null)
+            {
+                throw new InvalidOperationException("El certificado seleccionado no tiene clave privada RSA disponible.");
+            }
+
+            signedXml.SigningKey = rsaKey;
+            signedXml.SignedInfo.SignatureMethod = SignedXml.XmlDsigRSASHA256Url;
+
+            Reference reference = new Reference(string.Empty);
+            reference.DigestMethod = SignedXml.XmlDsigSHA256Url;
+            reference.AddTransform(new XmlDsigEnvelopedSignatureTransform());
+            reference.AddTransform(new XmlDsigC14NTransform());
+            signedXml.AddReference(reference);
+
+            KeyInfo keyInfo = new KeyInfo();
+            keyInfo.AddClause(new KeyInfoX509Data(cert));
+            signedXml.KeyInfo = keyInfo;
+
+            signedXml.ComputeSignature();
+
+            XmlElement signatureElement = signedXml.GetXml();
+            xmlDoc.DocumentElement.AppendChild(xmlDoc.ImportNode(signatureElement, true));
+
+            string outputPath = Path.ChangeExtension(inputPath, ".xsig");
+            xmlDoc.Save(outputPath);
+            return outputPath;
+        }
+    }
+}

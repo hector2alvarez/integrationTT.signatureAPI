@@ -1,0 +1,14 @@
+C:\Users\halvarez.ext\source\repos\testFirmaDigital\obj\Debug\testFirmaDigital.csproj.AssemblyReference.cache
+C:\Users\halvarez.ext\source\repos\testFirmaDigital\obj\Debug\testFirmaDigital.csproj.CoreCompileInputs.cache
+C:\Users\halvarez.ext\source\repos\testFirmaDigital\bin\Debug\testFirmaDigital.exe.config
+C:\Users\halvarez.ext\source\repos\testFirmaDigital\bin\Debug\testFirmaDigital.exe
+C:\Users\halvarez.ext\source\repos\testFirmaDigital\bin\Debug\testFirmaDigital.pdb
+C:\Users\halvarez.ext\source\repos\testFirmaDigital\obj\Debug\testFirmaDigital.exe
+C:\Users\halvarez.ext\source\repos\testFirmaDigital\obj\Debug\testFirmaDigital.pdb
+C:\Users\halvarez.ext\source\repos\TTServices\testFirmaDigital\bin\Debug\testFirmaDigital.exe.config
+C:\Users\halvarez.ext\source\repos\TTServices\testFirmaDigital\bin\Debug\testFirmaDigital.exe
+C:\Users\halvarez.ext\source\repos\TTServices\testFirmaDigital\bin\Debug\testFirmaDigital.pdb
+C:\Users\halvarez.ext\source\repos\TTServices\testFirmaDigital\obj\Debug\testFirmaDigital.csproj.AssemblyReference.cache
+C:\Users\halvarez.ext\source\repos\TTServices\testFirmaDigital\obj\Debug\testFirmaDigital.csproj.CoreCompileInputs.cache
+C:\Users\halvarez.ext\source\repos\TTServices\testFirmaDigital\obj\Debug\testFirmaDigital.exe
+C:\Users\halvarez.ext\source\repos\TTServices\testFirmaDigital\obj\Debug\testFirmaDigital.pdb

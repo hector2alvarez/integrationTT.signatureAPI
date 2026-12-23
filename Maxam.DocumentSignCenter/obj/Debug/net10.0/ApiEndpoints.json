@@ -1,0 +1,37 @@
+[
+  {
+    "ContainingType": "Maxam.DocumentSignCenter.Controllers.SignaturesController",
+    "Method": "SignXml",
+    "RelativePath": "api/Signatures/xml",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "Maxam.DocumentSignCenter.Models.SignXmlRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": [
+      {
+        "Type": "Maxam.DocumentSignCenter.Models.SignXmlResponse",
+        "MediaTypes": [
+          "text/plain",
+          "application/json",
+          "text/json"
+        ],
+        "StatusCode": 200
+      },
+      {
+        "Type": "Microsoft.AspNetCore.Mvc.ProblemDetails",
+        "MediaTypes": [
+          "text/plain",
+          "application/json",
+          "text/json"
+        ],
+        "StatusCode": 400
+      }
+    ]
+  }
+]

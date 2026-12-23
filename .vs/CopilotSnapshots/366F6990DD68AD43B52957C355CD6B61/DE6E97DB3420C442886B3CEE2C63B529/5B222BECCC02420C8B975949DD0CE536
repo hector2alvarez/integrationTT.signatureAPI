@@ -1,0 +1,172 @@
+﻿using System;
+using System.Configuration;
+using System.IO;
+using System.Net.Http;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+
+namespace testFirmaDigital
+{
+    internal class Program
+    {
+        private static readonly HttpClient HttpClient = new HttpClient();
+
+        static void Main(string[] args)
+        {
+            Console.WriteLine("=== Firma XML vía API (.xsig) ===");
+
+            try
+            {
+                string inputPath = SolicitarRutaXml();
+                string outputPath = SolicitarRutaSalidaOpcional();
+                ApiSignXmlResponse response = FirmarXmlViaApi(inputPath, outputPath);
+
+                Console.WriteLine();
+                Console.WriteLine(response.Message);
+                Console.WriteLine("Documento firmado correctamente:");
+                Console.WriteLine(response.OutputPath);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine();
+                Console.WriteLine("Error: " + ex.Message);
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("Pulsa una tecla para salir...");
+            Console.ReadKey();
+        }
+
+        private static string SolicitarRutaXml()
+        {
+            while (true)
+            {
+                Console.WriteLine();
+                Console.Write("Ruta del fichero XML a firmar: ");
+                string inputPath = (Console.ReadLine() ?? string.Empty).Trim('"', ' ');
+
+                if (!File.Exists(inputPath))
+                {
+                    Console.WriteLine("El fichero no existe. Inténtalo de nuevo.");
+                    continue;
+                }
+
+                if (!string.Equals(Path.GetExtension(inputPath), ".xml", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("El fichero debe tener extensión .xml.");
+                    continue;
+                }
+
+                return inputPath;
+            }
+        }
+
+        private static string SolicitarRutaSalidaOpcional()
+        {
+            while (true)
+            {
+                Console.WriteLine();
+                Console.Write("Ruta de salida (opcional, Enter para .xsig junto al XML): ");
+                string outputPath = (Console.ReadLine() ?? string.Empty).Trim('"', ' ');
+
+                if (string.IsNullOrWhiteSpace(outputPath))
+                {
+                    return string.Empty;
+                }
+
+                string directory = Path.GetDirectoryName(outputPath);
+                if (!string.IsNullOrWhiteSpace(directory) && !Directory.Exists(directory))
+                {
+                    Console.WriteLine("La carpeta de salida no existe. Inténtalo de nuevo.");
+                    continue;
+                }
+
+                return outputPath;
+            }
+        }
+
+        private static ApiSignXmlResponse FirmarXmlViaApi(string inputPath, string outputPath)
+        {
+            string apiBaseUrl = ObtenerApiBaseUrl();
+            Uri endpoint = new Uri(new Uri(apiBaseUrl.TrimEnd('/') + "/"), "api/signatures/xml");
+
+            var requestPayload = new ApiSignXmlRequest
+            {
+                InputPath = inputPath,
+                OutputPath = string.IsNullOrWhiteSpace(outputPath) ? null : outputPath
+            };
+
+            string requestJson = SerializeJson(requestPayload);
+            using (var content = new StringContent(requestJson, Encoding.UTF8, "application/json"))
+            using (HttpResponseMessage response = HttpClient.PostAsync(endpoint, content).GetAwaiter().GetResult())
+            {
+                string responseText = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    string error = string.IsNullOrWhiteSpace(responseText)
+                        ? string.Format("Error HTTP {0}", (int)response.StatusCode)
+                        : responseText;
+                    throw new InvalidOperationException(error);
+                }
+
+                return DeserializeJson<ApiSignXmlResponse>(responseText);
+            }
+        }
+
+        private static string ObtenerApiBaseUrl()
+        {
+            string apiBaseUrl = ConfigurationManager.AppSettings["ApiBaseUrl"];
+            if (string.IsNullOrWhiteSpace(apiBaseUrl))
+            {
+                throw new InvalidOperationException("Falta configurar ApiBaseUrl en App.config.");
+            }
+
+            return apiBaseUrl;
+        }
+
+        private static string SerializeJson<T>(T value)
+        {
+            var serializer = new DataContractJsonSerializer(typeof(T));
+            using (var stream = new MemoryStream())
+            {
+                serializer.WriteObject(stream, value);
+                return Encoding.UTF8.GetString(stream.ToArray());
+            }
+        }
+
+        private static T DeserializeJson<T>(string json)
+        {
+            var serializer = new DataContractJsonSerializer(typeof(T));
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
+            using (var stream = new MemoryStream(bytes))
+            {
+                return (T)serializer.ReadObject(stream);
+            }
+        }
+
+        [DataContract]
+        private sealed class ApiSignXmlRequest
+        {
+            [DataMember(Name = "inputPath")]
+            public string InputPath { get; set; }
+
+            [DataMember(Name = "outputPath")]
+            public string OutputPath { get; set; }
+        }
+
+        [DataContract]
+        private sealed class ApiSignXmlResponse
+        {
+            [DataMember(Name = "message")]
+            public string Message { get; set; }
+
+            [DataMember(Name = "outputPath")]
+            public string OutputPath { get; set; }
+
+            [DataMember(Name = "certificateValidUntil")]
+            public DateTime CertificateValidUntil { get; set; }
+        }
+    }
+}
